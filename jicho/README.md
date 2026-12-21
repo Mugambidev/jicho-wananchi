@@ -8,6 +8,18 @@ through a public dashboard and an open JSON API.
 
 ---
 
+## Screenshots
+
+| Overview | Bills |
+|---|---|
+| ![Overview](../docs/screenshots/1-overview.png) | ![Bills](../docs/screenshots/2-bills.png) |
+| **Impact projections** | **Gazette & executive** |
+| ![Projections](../docs/screenshots/3-projections.png) | ![Gazette](../docs/screenshots/4-gazette.png) |
+| **2027 scorecard** | **On a phone** |
+| ![Scorecard](../docs/screenshots/5-scorecard.png) | ![Mobile](../docs/screenshots/6-mobile.png) |
+
+*Screenshots show the curated seed data, without AI summaries.*
+
 ## How it works
 
 ```
