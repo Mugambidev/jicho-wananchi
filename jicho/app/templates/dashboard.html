@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jicho la Wananchi — Kenya Civic Tracker</title>
+<meta name="description" content="Every Kenyan bill, gazette notice and executive action, explained in plain English and Kiswahili. Non-partisan, open data.">
+<meta property="og:title" content="Jicho la Wananchi — The People's Eye">
+<meta property="og:description" content="Tracking what Kenya's government does, in plain language.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1a4a2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css?v=3">
+<script src="/static/app.js?v=3" defer></script>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-brand">
+    <div class="swahili">Jicho la Wananchi</div>
+    <div class="tagline">The People's Eye · Kenya Civic Tracker</div>
+  </div>
+  <div class="masthead-meta">
+    <div class="live-badge"><span class="live-dot"></span>Live data</div>
+    <span class="masthead-date" id="today-date"></span>
+  </div>
+</header>
+
+<section class="hero-band">
+  <div class="hero-grid">
+    <div>
+      <h1 class="hero-headline">Tracking what your <em>government</em> does in plain language.</h1>
+      <p class="hero-sub">Every bill, every executive action, every budget decision explained for every Kenyan citizen. No commentary. No spin. Just facts, and what they mean for your life.</p>
+    </div>
+    <div class="countdown-block">
+      <div class="countdown-label">Next general election</div>
+      <div class="countdown-days" id="days-countdown">—</div>
+      <div class="countdown-sub" id="countdown-sub">days remaining</div>
+    </div>
+  </div>
+</section>
+
+<nav class="nav-tabs" role="tablist" aria-label="Sections">
+  <button class="nav-tab active" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+  <button class="nav-tab" role="tab" data-tab="bills" aria-selected="false">Bills &amp; Legislation</button>
+  <button class="nav-tab" role="tab" data-tab="projections" aria-selected="false">Impact Projections</button>
+  <button class="nav-tab" role="tab" data-tab="gazette" aria-selected="false">Gazette &amp; Executive</button>
+  <button class="nav-tab" role="tab" data-tab="scorecard" aria-selected="false">2027 Scorecard</button>
+</nav>
+
+<main class="main">
+
+  <!-- OVERVIEW -->
+  <section id="panel-overview" class="content-panel active" role="tabpanel">
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">Bills tracked</div><div class="stat-value" id="stat-bills">—</div><div class="stat-sub" id="stat-bills-sub">Loading…</div></div>
+      <div class="stat-card"><div class="stat-label">Passed into law</div><div class="stat-value" id="stat-passed">—</div><div class="stat-sub">Acts assented by President</div></div>
+      <div class="stat-card"><div class="stat-label">In committee / reading</div><div class="stat-value" id="stat-pending">—</div><div class="stat-sub">Under active consideration</div></div>
+      <div class="stat-card"><div class="stat-label">Days to 2027 election</div><div class="stat-value" id="stat-days">—</div><div class="stat-sub">August 2027 general election</div></div>
+    </div>
+    <div class="section-header"><h2 class="section-title">Recent legislative activity</h2><span class="section-meta" id="overview-updated">Loading…</span></div>
+    <div class="bills-list" id="overview-bills" aria-live="polite"><div class="loading">Loading bills…</div></div>
+  </section>
+
+  <!-- BILLS -->
+  <section id="panel-bills" class="content-panel" role="tabpanel">
+    <input type="search" class="search-input" placeholder="Search bills by name or keyword…" id="bill-search" aria-label="Search bills" autocomplete="off" maxlength="100">
+    <div class="filter-bar" id="bill-filters">
+      <button class="filter-chip active" data-status="">All bills</button>
+      <button class="filter-chip" data-status="passed">Passed</button>
+      <button class="filter-chip" data-status="third-reading">3rd reading</button>
+      <button class="filter-chip" data-status="committee">In committee</button>
+      <button class="filter-chip" data-status="second-reading">2nd reading</button>
+      <button class="filter-chip" data-status="first-reading">1st reading</button>
+      <button class="filter-chip" data-status="withdrawn">Withdrawn</button>
+    </div>
+    <div class="result-count" id="bills-count"></div>
+    <div class="bills-list" id="bills-list" aria-live="polite"><div class="loading">Loading bills…</div></div>
+    <button class="load-more" id="bills-more" hidden>Load more</button>
+  </section>
+
+  <!-- PROJECTIONS -->
+  <section id="panel-projections" class="content-panel" role="tabpanel">
+    <div class="section-header"><h2 class="section-title">Policy impact projections</h2><span class="section-meta">Based on current legislation pipeline</span></div>
+    <p class="intro-text">These projections reflect what research and expert analysis suggest may happen if current policies are fully implemented. They are not predictions. Sources are cited for each projection.</p>
+    <div class="horizons-grid" id="horizons">
+      <button class="horizon-card active" data-horizon="2027"><div class="horizon-year">2027</div><div class="horizon-label">Pre-election</div><div class="horizon-desc">Visible before August 2027 vote</div></button>
+      <button class="horizon-card" data-horizon="2030"><div class="horizon-year">2030</div><div class="horizon-label">5-year view</div><div class="horizon-desc">Medium-term structural changes</div></button>
+      <button class="horizon-card" data-horizon="2035"><div class="horizon-year">2035</div><div class="horizon-label">10-year view</div><div class="horizon-desc">Generational effects emerging</div></button>
+      <button class="horizon-card" data-horizon="2045"><div class="horizon-year">2045</div><div class="horizon-label">20-year view</div><div class="horizon-desc">Long-term trajectory</div></button>
+    </div>
+    <div id="proj-table" class="proj-table"><div class="loading padded">Loading projections…</div></div>
+  </section>
+
+  <!-- GAZETTE -->
+  <section id="panel-gazette" class="content-panel" role="tabpanel">
+    <div class="section-header"><h2 class="section-title">Executive actions &amp; Kenya Gazette notices</h2><span class="section-meta">Cabinet · Presidential orders · Appointments</span></div>
+    <div id="gazette-list"><div class="loading">Loading notices…</div></div>
+  </section>
+
+  <!-- SCORECARD -->
+  <section id="panel-scorecard" class="content-panel" role="tabpanel">
+    <div class="scorecard-header">
+      <div>
+        <div class="scorecard-title">2027 Voter Scorecard</div>
+        <p class="scorecard-desc">A factual record of what each leader promised, what they delivered, and their legislative activity — for you to judge before you vote in August 2027.</p>
+        <p class="scorecard-tagline">No scores. No ratings. Facts only — you decide.</p>
+      </div>
+      <div class="scorecard-dte">
+        <div class="dte-num" id="sc-days">—</div>
+        <div class="dte-label">Days to election</div>
+      </div>
+    </div>
+    <div class="tracker-grid" id="scorecard-grid"><div class="loading">Loading scorecard…</div></div>
+    <div class="methodology" id="scorecard-methodology" hidden>
+      <div class="methodology-label">Methodology note</div>
+      <p id="scorecard-method-text"></p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-brand">Jicho la Wananchi</div>
+  <div>Sources: National Assembly Hansard · Kenya Gazette · National Treasury · State House</div>
+  <div>Open data · Non-partisan · No advertising · <a class="source-link" href="/docs">API</a></div>
+</footer>
+
+<noscript><p class="loading padded">Jicho la Wananchi needs JavaScript to load live data. The raw data is available at /api/bills.</p></noscript>
+</body>
+</html>

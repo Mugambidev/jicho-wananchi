@@ -1,0 +1,62 @@
+[
+  {
+    "id": "finance-act-2025",
+    "title": "Finance Act 2025",
+    "status": "passed",
+    "sponsor": "National Treasury",
+    "date_tabled": "2025-06-01",
+    "source_url": "https://www.kenyalaw.org/kl/",
+    "raw_text": "The Finance Act 2025 amends various tax laws. Key provisions: Income tax exemption threshold raised to Ksh 24,000 per month. Housing levy maintained at 1.5% of gross salary for all employees. Digital asset transactions subject to 3% excise duty. VAT on bread and cooking oil removed to reduce cost of living. Capital gains tax on securities exchange transactions maintained at 15%. The Act repeals several contentious provisions of the 2024 Finance Bill following widespread public protests in June 2024.",
+    "sector": "economy"
+  },
+  {
+    "id": "health-amendment-2025",
+    "title": "Health (Amendment) Bill 2025",
+    "status": "committee",
+    "sponsor": "Ministry of Health",
+    "date_tabled": "2025-11-15",
+    "source_url": "https://www.parliament.go.ke",
+    "raw_text": "The Health Amendment Bill 2025 restructures Kenya's national health insurance. The Social Health Authority (SHA) replaces NHIF as the primary insurer. Contributions: 2.75% of gross salary for formal workers. Self-employed and informal sector: Ksh 500 per month minimum contribution. Benefits: free outpatient care at Level 2-3 public facilities; cancer treatment fund of Ksh 1.5 million per patient per year; dental and optical cover included for the first time. Emergency treatment at public hospitals guaranteed without upfront payment. Universal coverage target: 80% of Kenyans enrolled by 2027.",
+    "sector": "health"
+  },
+  {
+    "id": "affordable-housing-2026",
+    "title": "Affordable Housing (Implementation) Bill 2026",
+    "status": "second-reading",
+    "sponsor": "State Department for Housing",
+    "date_tabled": "2026-01-20",
+    "source_url": "https://www.parliament.go.ke",
+    "raw_text": "The Affordable Housing Implementation Bill 2026 creates the legal framework for the government's flagship housing programme. Establishes the Affordable Housing Board as a statutory body. Eligibility: household income under Ksh 100,000 per month. Developers building 100+ residential units must include 30% affordable units. Mortgage guarantee fund established: government guarantees up to 25% of mortgage for first-time buyers, reducing required deposit from 20% to 10%. Target: 250,000 affordable units delivered by December 2027. Penalty for non-compliant developers: Ksh 5 million or 2% of project value.",
+    "sector": "housing"
+  },
+  {
+    "id": "business-laws-2025",
+    "title": "Business Laws (Amendment) Act 2025",
+    "status": "passed",
+    "sponsor": "Kimani Ichung'wah MP (Private Member)",
+    "date_tabled": "2025-06-10",
+    "source_url": "https://www.kenyalaw.org/kl/",
+    "raw_text": "The Business Laws Amendment Act 2025 streamlines business registration in Kenya. Single-member companies now permitted (previously required 2 shareholders). Electronic registration is now the default — processing time reduced to under 1 working day. Annual filing fees reduced by 40% for companies with turnover under Ksh 5 million. Physical registered office requirement removed for online-only businesses. The Act amends the Companies Act (No. 17 of 2015), the Insolvency Act, and the Business Registration Service Act. Passed with 221 ayes, 42 nays. Assented to by President Ruto on 15 November 2025.",
+    "sector": "business"
+  },
+  {
+    "id": "data-protection-2026",
+    "title": "Data Protection (Amendment) Bill 2026",
+    "status": "first-reading",
+    "sponsor": "ICT Committee",
+    "date_tabled": "2026-02-28",
+    "source_url": "https://www.parliament.go.ke",
+    "raw_text": "The Data Protection Amendment Bill 2026 strengthens the Data Protection Act 2019. Data breach notification mandatory within 72 hours of discovery. Penalty for unauthorised data collection: Ksh 5 million or 1% of annual revenue, whichever is higher. Right to data portability: citizens can request their data in machine-readable format. Biometric data classified as sensitive — requires explicit consent for collection. Office of the Data Protection Commissioner given power to issue binding compliance orders. Applies to all organisations processing data of Kenyan residents, including foreign companies.",
+    "sector": "digital"
+  },
+  {
+    "id": "agriculture-amendment-2026",
+    "title": "Agriculture (Miscellaneous Amendment) Bill 2026",
+    "status": "committee",
+    "sponsor": "Agriculture Committee",
+    "date_tabled": "2026-02-01",
+    "source_url": "https://www.parliament.go.ke",
+    "raw_text": "The Agriculture Miscellaneous Amendment Bill 2026 reforms Kenya's agricultural support systems. Agriculture extension services devolved fully to counties with conditional grants from national government. Crop insurance subsidy: government subsidises 50% of premiums for smallholder farmers with under 5 acres. Seed certification: counties can certify seeds for local varieties not listed by KEPHIS. Import of certified seed varieties without KEPHIS approval banned — penalty Ksh 2 million. Fertiliser subsidy programme codified in law for the first time. Target beneficiaries: 4.2 million smallholder farmers across all 47 counties.",
+    "sector": "agriculture"
+  }
+]

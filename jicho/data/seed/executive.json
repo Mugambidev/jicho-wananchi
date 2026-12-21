@@ -1,0 +1,26 @@
+[
+  {
+    "id": "action-digital-superhighway-2026",
+    "title": "President launches Digital Superhighway connectivity to 25,000 public buildings",
+    "action_type": "presidential_launch",
+    "date_issued": "2026-03-10",
+    "source_url": "https://www.president.go.ke",
+    "raw_text": "President Ruto launched Phase 2 of the Digital Superhighway programme connecting 25,000 public buildings — schools, hospitals, and government offices — to fibre internet. Target completion: December 2026. Budget: Ksh 21 billion. Implementation: Kenya ICT Authority in partnership with Safaricom and Liquid Intelligent Technologies. Expected beneficiaries: 4 million learners and 2 million patients at connected facilities."
+  },
+  {
+    "id": "action-imf-review-2026",
+    "title": "Kenya completes 7th IMF programme review — Ksh 65B disbursement approved",
+    "action_type": "fiscal_action",
+    "date_issued": "2026-02-20",
+    "source_url": "https://www.treasury.go.ke",
+    "raw_text": "Kenya completed the 7th review of its IMF Extended Fund Facility programme. The IMF Board approved a Ksh 65 billion disbursement (approximately $500 million). Conditions met include: fiscal deficit reduction to 4.2% of GDP, energy sector reforms at Kenya Power, and SHA implementation milestones. Kenya's total IMF programme exposure: approximately $3.6 billion."
+  },
+  {
+    "id": "action-drought-response-2026",
+    "title": "Government declares national drought response — 23 counties affected",
+    "action_type": "emergency_declaration",
+    "date_issued": "2026-01-30",
+    "source_url": "https://www.president.go.ke",
+    "raw_text": "The National Drought Management Authority declared a drought response emergency covering 23 counties. Affected counties include: Turkana, Marsabit, Mandera, Wajir, Garissa, Tana River, and others. Estimated 3.1 million Kenyans facing food insecurity. Emergency response: Ksh 5 billion released from the supplementary budget. World Food Programme and Kenya Red Cross activated for food distribution."
+  }
+]

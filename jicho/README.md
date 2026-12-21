@@ -1,127 +1,168 @@
 # Jicho la Wananchi — Kenya Civic Tracker
 
-> *"The People's Eye"* — Tracking what Kenya's government does, in plain language.
+> *"The People's Eye"* — tracking what Kenya's government does, in plain language.
 
-A live civic education platform that scrapes bills, gazette notices, and executive actions from Kenyan government sources, summarises them using Claude AI into plain English and Kiswahili, and serves them through a public dashboard.
-
----
-
-## Deploy in 5 steps (no coding required)
-
-### Step 1 — Get a free GitHub account
-If you don't have one: https://github.com/signup
-
-### Step 2 — Create a new GitHub repository
-1. Go to https://github.com/new
-2. Name it `jicho-wananchi`
-3. Set it to **Public**
-4. Click **Create repository**
-
-### Step 3 — Upload the project files
-Upload all files from this folder maintaining the structure:
-```
-jicho-wananchi/
-├── main.py
-├── database.py
-├── scraper.py
-├── summariser.py
-├── requirements.txt
-├── render.yaml
-├── templates/
-│   └── dashboard.html
-└── data/
-    ├── projections.json
-    └── scorecard.json
-```
-
-### Step 4 — Deploy on Render (free)
-1. Go to https://render.com and sign up (free, no credit card)
-2. Click **New → Web Service**
-3. Connect your GitHub account and select `jicho-wananchi`
-4. Render will auto-detect the `render.yaml` config
-5. You'll see one required environment variable: `ANTHROPIC_API_KEY`
-6. Get your key from: https://console.anthropic.com/keys
-7. Paste it in and click **Deploy**
-
-Your app will be live at: `https://jicho-wananchi.onrender.com`
-
-### Step 5 — First run
-On first deploy, the app automatically:
-1. Creates the database
-2. Seeds it with current Kenyan bills and gazette notices
-3. Runs the AI summarisation engine to generate English + Kiswahili summaries
-4. Schedules nightly scrapes at 02:00 EAT
+Jicho la Wananchi scrapes bills, Kenya Gazette notices and executive actions from official
+sources. It uses Claude to summarise each one in plain English and Kiswahili, and serves them
+through a public dashboard and an open JSON API.
 
 ---
 
-## Architecture
+## How it works
 
 ```
-Data sources (parliament.go.ke, kenyalaw.org, president.go.ke)
-    ↓
-scraper.py  — fetches bills, gazette notices, executive actions
-    ↓
-summariser.py — Claude API generates plain-language summaries (EN + SW)
-    ↓
-database.py — SQLite storage (jicho.db)
-    ↓
-main.py (FastAPI) — serves dashboard + JSON API
-    ↓
-templates/dashboard.html — public civic dashboard
+parliament.go.ke · kenyalaw.org · president.go.ke
+        │  app/scrapers/        one module per source, retries, isolated failures
+        ▼
+   SQLite or PostgreSQL         app/db.py + app/repository.py (change detection, upserts)
+        │
+        │  app/summariser.py    Claude, structured JSON output, EN + SW, concurrent
+        ▼
+   FastAPI (app/main.py)        JSON API + dashboard (app/templates, app/static)
 ```
 
-## API endpoints
+- **Pipeline** (`app/pipeline.py`): seed → scrape → summarise. It runs nightly at 02:00 EAT, on
+  first boot, or on demand. A database lock ensures only one copy runs, however many web
+  instances you have.
+- **Curated seed data** (`data/seed/*.json`) is loaded into empty tables, so the site has
+  content before the first scrape succeeds. These rows carry `origin: "curated"`, the dashboard
+  labels them "Curated", and scrapers never overwrite them.
+- **Re-summarising**: when a bill's title or text changes, its summary is cleared and
+  regenerated. A status change (e.g. committee → passed) keeps the summary.
+- **Failure handling**: if a source is down, that is logged and the other sources still run. If
+  a summary fails, it is retried on later runs, up to `SUMMARISER_MAX_ATTEMPTS`. With no API key,
+  the site still serves the raw text.
+
+## Run locally
+
+```bash
+cd jicho
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env          # optionally add ANTHROPIC_API_KEY and ADMIN_SECRET
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. Interactive API docs are at http://localhost:8000/docs.
+
+Run the tests and linter:
+
+```bash
+pytest
+ruff check .
+```
+
+To run the same tests against Postgres:
+
+```bash
+TEST_DATABASE_URL=postgresql://user:pass@localhost/jicho_test pytest
+```
+
+Run the pipeline once without the web server (useful as a cron job):
+
+```bash
+python -m app.worker --once
+```
+
+## Deploy
+
+### Render (recommended)
+
+`render.yaml` at the repository root defines a web service plus a managed Postgres database.
+
+1. In Render: **New → Blueprint**, then pick this repository.
+2. Paste your `ANTHROPIC_API_KEY` when prompted (from https://console.anthropic.com).
+   `ADMIN_SECRET` is generated automatically.
+3. Deploy. The first boot seeds the curated data immediately, then runs the first scrape and
+   summarise in the background.
+
+The web service uses the paid `starter` plan because free instances sleep and would miss the
+nightly run. Check current plan names and prices on Render before deploying.
+
+### Docker (any host)
+
+```bash
+docker build -t jicho-wananchi jicho
+docker run -p 8000:8000 -v jicho-data:/data \
+  -e ANTHROPIC_API_KEY=... -e ADMIN_SECRET=... jicho-wananchi
+```
+
+By default the image keeps SQLite at `/data/jicho.db`; mount a volume there. Set
+`DATABASE_URL` to use Postgres instead.
+
+### Scaling
+
+| Traffic | Setup |
+|---|---|
+| Small | One instance, SQLite on a persistent disk |
+| Medium | Postgres + several web instances (`WEB_CONCURRENCY` workers each). The pipeline lock prevents duplicate runs |
+| Large | Same, plus `RUN_SCHEDULER=false` on web instances and one `python -m app.worker` process. Put a CDN in front: every public GET sends `Cache-Control: public, max-age=60` |
+
+## API
 
 | Endpoint | Description |
 |---|---|
 | `GET /` | Public dashboard |
-| `GET /api/stats` | Summary stats (bills count, days to election) |
-| `GET /api/bills` | All bills (filter: `?status=passed`, `?q=housing`) |
-| `GET /api/bills/{id}` | Single bill detail |
-| `GET /api/gazette` | Gazette notices |
-| `GET /api/executive` | Executive actions |
-| `GET /api/projections/{year}` | Impact projections (2027/2030/2035/2045) |
+| `GET /api/stats` | Counts by status and sector, days to the election, last run per source |
+| `GET /api/bills` | Bills. Query: `status`, `sector`, `q` (search), `limit` (≤200), `offset`. Returns `total` for paging |
+| `GET /api/bills/{id}` | Single bill |
+| `GET /api/gazette` | Gazette notices (`limit`, `offset`) |
+| `GET /api/executive` | Executive actions (`limit`, `offset`) |
+| `GET /api/parliament/mps` | MP records |
+| `GET /api/projections/{2027\|2030\|2035\|2045}` | Impact projections |
 | `GET /api/scorecard` | 2027 election scorecard |
-| `GET /api/health` | Health check |
-| `POST /api/admin/run-pipeline?secret=X` | Manually trigger scrape + summarise |
+| `GET /api/health` | Liveness |
+| `GET /api/ready` | Readiness (checks the database) |
+| `POST /api/admin/run-pipeline` | Start scrape + summarise (admin) |
+| `GET /api/admin/status` | Pipeline state, last runs, counts (admin) |
 
-## Environment variables
+Admin endpoints take the secret in a header, never in the URL:
 
-| Variable | Required | Description |
+```bash
+curl -X POST https://YOUR-APP/api/admin/run-pipeline \
+  -H "Authorization: Bearer $ADMIN_SECRET"
+```
+
+## Configuration
+
+All settings are environment variables; see `.env.example` and `app/config.py`.
+
+| Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | ✅ Yes | From console.anthropic.com |
-| `ADMIN_SECRET` | Auto-generated | For manual pipeline trigger |
-| `PORT` | Auto-set by Render | Web server port |
+| `ANTHROPIC_API_KEY` | — | Turns on AI summaries |
+| `ADMIN_SECRET` | — | Turns on admin endpoints |
+| `DATABASE_URL` | local SQLite | `postgresql://…` for multi-instance deployments |
+| `RUN_SCHEDULER` | `true` | Run the nightly job inside the web process |
+| `SUMMARISER_MODEL` | `claude-opus-5-5` | Claude model for summaries |
+| `SUMMARISER_EFFORT` | `medium` | `low` is cheaper for short notices |
+| `SUMMARISER_CONCURRENCY` | `4` | Parallel summary requests |
+| `SCRAPER_INSECURE_HOSTS` | `["www.president.go.ke"]` | Hosts with a broken TLS chain; verification is skipped for these only |
+| `ELECTION_DATE` | `2027-08-10` | Update when the IEBC confirms the date |
+| `CORS_ORIGINS` | — | JSON list of origins allowed to call the API from browsers |
 
 ## Updating content
 
-### Adding a new bill manually
-Edit `data/scorecard.json` or trigger the pipeline via:
-```
-POST /api/admin/run-pipeline?secret=YOUR_ADMIN_SECRET
-```
-
-### Updating scorecard data
-Edit `data/scorecard.json` — push to GitHub — Render auto-deploys.
-
-### Updating projections
-Edit `data/projections.json` — push to GitHub.
+- **Scorecard / projections**: edit `data/scorecard.json` or `data/projections.json`, then push.
+- **Curated bills and notices**: edit `data/seed/*.json`. Seeds load only into empty tables;
+  to change rows already in production, update them in the database.
+- **Re-run now**: `POST /api/admin/run-pipeline` (see above).
 
 ## Data sources
 
-- **National Assembly bills**: http://www.parliament.go.ke + https://www.kenyalaw.org
-- **Kenya Gazette**: https://www.kenyalaw.org/kl/
-- **State House press releases**: https://www.president.go.ke
-- **National Treasury**: https://www.treasury.go.ke
+- National Assembly bills: https://www.kenyalaw.org and http://www.parliament.go.ke
+- Kenya Gazette: https://www.kenyalaw.org/kl/
+- State House press releases: https://www.president.go.ke
+- National Treasury: https://www.treasury.go.ke
 
 ## Non-partisan commitment
 
 This platform:
-- Shows **raw facts only** — no scores, no ratings, no editorial positions
-- Cites sources for every claim
-- Provides both English and Kiswahili summaries
-- Is open source and open data
-- Carries no advertising
+
+- shows **facts only**: no scores, no ratings, no editorial positions
+- links to the source of every scraped item
+- gives both English and Kiswahili summaries
+- is open source and open data
+- carries no advertising
 
 ---
 
