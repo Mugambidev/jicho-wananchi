@@ -1,19 +1,23 @@
-# Database
+# Databases
 *.db
+*.db-wal
+*.db-shm
 
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Environments & secrets
 .env
-
-# Virtual environments
-venv/
 .venv/
+venv/
 
-# OS
+# OS / logs
 .DS_Store
 Thumbs.db
-
-# Logs
 *.log
