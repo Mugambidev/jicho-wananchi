@@ -134,6 +134,23 @@ def test_extract_date_formats():
     assert base.extract_date("no date here") is None
 
 
+def test_robots_rules_longest_match_wildcards_and_groups():
+    rules = base.RobotsRules(
+        KENYA_LAW_ROBOTS + "Sitemap: https://kenyalaw.org/sitemap.xml\n"
+        "Disallow: /akn/*/provision/*\nDisallow: /*.json$\n"
+        "User-agent: ClaudeBot\nDisallow: /\n")
+    ua = "Mozilla/5.0 (compatible; JichoWananchi/2.0; civic-tracker)"
+    assert not rules.allowed(ua, "https://new.kenyalaw.org/gazettes/2026")
+    assert not rules.allowed(ua, "https://new.kenyalaw.org/akn/ke/officialGazette/2026-12-18/228")
+    assert not rules.allowed(ua, "https://new.kenyalaw.org/akn/ke/provision/x")
+    assert not rules.allowed(ua, "https://new.kenyalaw.org/data.json")
+    assert rules.allowed(ua, "https://new.kenyalaw.org/data.json?x=1")
+    assert rules.allowed(ua, "https://new.kenyalaw.org/bills/?page=2")
+    assert rules.crawl_delay(ua) == 5
+    assert not rules.allowed("ClaudeBot/1.0", "https://new.kenyalaw.org/bills/")
+    assert base.RobotsRules("").allowed(ua, "https://x.go.ke/anything")
+
+
 # ── Fetching ─────────────────────────────────────────────────────────────────
 
 @respx.mock
