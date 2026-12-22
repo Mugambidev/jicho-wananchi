@@ -80,3 +80,15 @@ def test_last_runs_returns_latest_per_source():
     runs = repo.last_runs()
     assert runs["national_assembly"]["status"] == "success"
     assert runs["national_assembly"]["items_new"] == 3
+
+
+def test_rekeyed_scraped_rows_are_replaced_not_duplicated():
+    url = "https://www.president.go.ke/some-release/"
+    repo.upsert_item("executive", {"id": "exec-old-title-hash", "title": "SOME RELEASE",
+                                   "source_url": url, "origin": "scraped"})
+    repo.upsert_item("executive", {"id": "exec-curated", "title": "Curated", "source_url": url,
+                                   "origin": "curated"})
+    assert repo.upsert_item("executive", {"id": "exec-slug-hash", "title": "Some Release",
+                                          "source_url": url, "origin": "scraped"}) == "new"
+    ids = {r["id"] for r in repo.list_executive(limit=10)}
+    assert ids == {"exec-slug-hash", "exec-curated"}  # curated rows are never touched

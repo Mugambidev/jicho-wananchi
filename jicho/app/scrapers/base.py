@@ -6,7 +6,7 @@ import logging
 import re
 import threading
 import time
-import urllib.robotparser
+import urllib.parse
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlparse
 
@@ -56,41 +56,117 @@ class RobotsPolicy:
     def __init__(self, user_agent: str, default_delay: float = 1.0):
         self.user_agent = user_agent
         self.default_delay = default_delay
-        self._parsers: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+        self._rules: dict[str, RobotsRules] = {}
         self._last_hit: dict[str, float] = {}
         self._lock = threading.Lock()  # the summariser fetches PDFs from several threads
 
-    def _parser(self, url: str) -> urllib.robotparser.RobotFileParser | None:
+    def _parser(self, url: str) -> RobotsRules:
         parts = urlparse(url)
         origin = f"{parts.scheme}://{parts.netloc}"
-        if origin not in self._parsers:  # benign race: worst case robots.txt is read twice
-            rp = urllib.robotparser.RobotFileParser()
+        if origin not in self._rules:  # benign race: worst case robots.txt is read twice
+            text = ""
             try:
-                r = _client(parts.hostname or "").get(f"{origin}/robots.txt")
+                with _client(parts.hostname or "") as client:
+                    r = client.get(f"{origin}/robots.txt")
                 if r.status_code == 200:
-                    rp.parse(r.text.splitlines())
-                else:  # no robots.txt (or an error page): everything is allowed
-                    rp.parse([])
+                    text = r.text
+                # any other status (no robots.txt, or an error page): everything is allowed
             except httpx.HTTPError as exc:
                 log.info("Could not read %s/robots.txt (%s); assuming allowed", origin, exc)
-                rp.parse([])
-            self._parsers[origin] = rp
-        return self._parsers[origin]
+            self._rules[origin] = RobotsRules(text)
+        return self._rules[origin]
 
     def allowed(self, url: str) -> bool:
-        rp = self._parser(url)
-        return rp is None or rp.can_fetch(self.user_agent, url)
+        return self._parser(url).allowed(self.user_agent, url)
 
     def wait(self, url: str) -> None:
         rp = self._parser(url)
         host = urlparse(url).netloc
-        delay = float((rp.crawl_delay(self.user_agent) if rp else None) or self.default_delay)
+        delay = float(rp.crawl_delay(self.user_agent) or self.default_delay)
         with self._lock:  # reserve the next slot for this host, then sleep outside the lock
             now = time.monotonic()
             slot = max(now, self._last_hit.get(host, now - delay) + delay)
             self._last_hit[host] = slot
         if slot > now:
             time.sleep(slot - now)
+
+
+@dataclass
+class RobotsGroup:
+    agents: list[str] = field(default_factory=list)
+    rules: list[tuple[bool, str]] = field(default_factory=list)  # (allow, path pattern)
+    crawl_delay: float | None = None
+
+
+class RobotsRules:
+    """
+    A small RFC 9309 robots.txt parser. Python's urllib.robotparser differs between
+    versions (before 3.13 the FIRST matching rule wins, so 'Allow: /' ahead of
+    'Disallow: /gazettes/' allows everything) and has no wildcard support, so we parse
+    the file ourselves and behave the same everywhere.
+    """
+
+    def __init__(self, text: str = ""):
+        self.groups: list[RobotsGroup] = []
+        current: RobotsGroup | None = None
+        in_agents = False
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            key, value = (x.strip() for x in line.split(":", 1))
+            key = key.lower()
+            if key == "user-agent":
+                if not in_agents:  # a user-agent line after rules starts a new group
+                    current = RobotsGroup()
+                    self.groups.append(current)
+                current.agents.append(value.lower())
+                in_agents = True
+                continue
+            if current is None:
+                continue
+            in_agents = False
+            if key in ("allow", "disallow"):
+                current.rules.append((key == "allow", value))
+            elif key == "crawl-delay":
+                try:
+                    current.crawl_delay = float(value)
+                except ValueError:
+                    pass
+
+    def _group(self, user_agent: str) -> RobotsGroup | None:
+        token = re.split(r"[/\s;(]", user_agent.lower().replace("mozilla/5.0 (compatible; ", ""))[0]
+        for g in self.groups:
+            if any(a != "*" and a in token for a in g.agents):
+                return g
+        return next((g for g in self.groups if "*" in g.agents), None)
+
+    def allowed(self, user_agent: str, url: str) -> bool:
+        group = self._group(user_agent)
+        if group is None:
+            return True
+        parts = urlparse(url)
+        target = urllib.parse.unquote(parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        best_len, allow = -1, True
+        for is_allow, pattern in group.rules:
+            if not pattern:  # 'Disallow:' with no path allows everything
+                continue
+            pattern = urllib.parse.unquote(pattern)
+            if _rule_regex(pattern).match(target):
+                if len(pattern) > best_len or (len(pattern) == best_len and is_allow):
+                    best_len, allow = len(pattern), is_allow
+        return allow
+
+    def crawl_delay(self, user_agent: str) -> float | None:
+        group = self._group(user_agent)
+        return group.crawl_delay if group else None
+
+
+def _rule_regex(path: str) -> re.Pattern:
+    """robots.txt path pattern → regex ('*' = any run of characters, trailing '$' = end)."""
+    anchored = path.endswith("$")
+    body = re.escape(path[:-1] if anchored else path).replace(r"\*", ".*")
+    return re.compile(body + ("$" if anchored else ""))
 
 
 _policy: RobotsPolicy | None = None
@@ -122,6 +198,23 @@ def _client(host: str) -> httpx.Client:
     )
 
 
+def _read_capped(r: httpx.Response, url: str, max_bytes: int | None) -> bytes:
+    """Read a streamed body, aborting as soon as it passes max_bytes (never buffer it all)."""
+    declared = r.headers.get("content-length")
+    if max_bytes is not None and declared and declared.isdigit() and int(declared) > max_bytes:
+        raise PermanentScrapeError(f"{url}: {declared} bytes exceeds limit {max_bytes}")
+    chunks, total = [], 0
+    for chunk in r.iter_bytes():
+        total += len(chunk)
+        if max_bytes is not None and total > max_bytes:
+            raise PermanentScrapeError(f"{url}: body exceeds limit {max_bytes} bytes")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+HTML_MAX_BYTES = 10 * 1024 * 1024
+
+
 def fetch(url: str, *, retries: int = 3, backoff: float = 2.0,
           max_bytes: int | None = None) -> httpx.Response:
     """
@@ -137,16 +230,17 @@ def fetch(url: str, *, retries: int = 3, backoff: float = 2.0,
     for attempt in range(1, retries + 1):
         policy.wait(url)
         try:
-            with _client(host) as client:
-                r = client.get(url)
-            if r.status_code in RETRY_STATUSES:
-                raise ScrapeError(f"HTTP {r.status_code}")
-            r.raise_for_status()
-            if r.status_code != 200:  # e.g. 202 bot gates with an empty body
-                raise PermanentScrapeError(f"{url}: HTTP {r.status_code} (no content)")
-            if max_bytes is not None and len(r.content) > max_bytes:
-                raise PermanentScrapeError(f"{url}: {len(r.content)} bytes exceeds limit {max_bytes}")
-            return r
+            with _client(host) as client, client.stream("GET", url) as r:
+                if r.status_code in RETRY_STATUSES:
+                    raise ScrapeError(f"HTTP {r.status_code}")
+                r.raise_for_status()
+                if r.status_code != 200:  # e.g. 202 bot gates with an empty body
+                    raise PermanentScrapeError(f"{url}: HTTP {r.status_code} (no content)")
+                body = _read_capped(r, url, max_bytes)
+            # Decoded body, so drop the encoding headers to stop httpx decoding it twice.
+            headers = {k: v for k, v in r.headers.items()
+                       if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")}
+            return httpx.Response(r.status_code, headers=headers, content=body, request=r.request)
         except PermanentScrapeError:
             raise
         except (httpx.TransportError, ScrapeError) as exc:
@@ -161,6 +255,7 @@ def fetch(url: str, *, retries: int = 3, backoff: float = 2.0,
 
 
 def fetch_html(url: str, **kwargs) -> BeautifulSoup:
+    kwargs.setdefault("max_bytes", HTML_MAX_BYTES)
     return BeautifulSoup(fetch(url, **kwargs).text, "lxml")
 
 
