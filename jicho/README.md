@@ -18,13 +18,14 @@ through a public dashboard and an open JSON API.
 | **2027 scorecard** | **On a phone** |
 | ![Scorecard](../docs/screenshots/5-scorecard.png) | ![Mobile](../docs/screenshots/6-mobile.png) |
 
-*Screenshots show the curated seed data, without AI summaries.*
+*Screenshots show the curated seed data, without AI summaries. The live site also lists the bills
+and State House releases scraped each night.*
 
 ## How it works
 
 ```
 parliament.go.ke · kenyalaw.org · president.go.ke
-        │  app/scrapers/        one module per source, retries, isolated failures
+        │  app/scrapers/        one module per source; honours robots.txt + crawl delay
         ▼
    SQLite or PostgreSQL         app/db.py + app/repository.py (change detection, upserts)
         │
@@ -43,7 +44,10 @@ parliament.go.ke · kenyalaw.org · president.go.ke
   regenerated. A status change (e.g. committee → passed) keeps the summary.
 - **Failure handling**: if a source is down, that is logged and the other sources still run. If
   a summary fails, it is retried on later runs, up to `SUMMARISER_MAX_ATTEMPTS`. With no API key,
-  the site still serves the raw text.
+  the site still serves titles, dates and links to the official documents.
+- **Bill PDFs**: Parliament publishes bills as scanned PDFs with no text layer. For bills without
+  text, the summariser uploads the official PDF through the Files API (one-hour expiry, deleted
+  after use) and Claude reads the scanned pages directly.
 
 ## Run locally
 
@@ -148,7 +152,10 @@ All settings are environment variables; see `.env.example` and `app/config.py`.
 | `SUMMARISER_MODEL` | `claude-opus-5-5` | Claude model for summaries |
 | `SUMMARISER_EFFORT` | `medium` | `low` is cheaper for short notices |
 | `SUMMARISER_CONCURRENCY` | `4` | Parallel summary requests |
-| `SCRAPER_INSECURE_HOSTS` | `["www.president.go.ke"]` | Hosts with a broken TLS chain; verification is skipped for these only |
+| `SUMMARISER_MAX_PDF_MB` | `100` | Larger bill PDFs are not summarised |
+| `AI_INPUT_BLOCKED_HOSTS` | Kenya Law hosts | Content from these sites is never sent to an AI model |
+| `GAZETTE_SOURCE_URL` | Kenya Law gazettes | Gazette listing; skipped while its robots.txt disallows access |
+| `SCRAPER_INSECURE_HOSTS` | `[]` | Hosts with a broken TLS chain; verification is skipped for these only |
 | `ELECTION_DATE` | `2027-08-10` | Update when the IEBC confirms the date |
 | `CORS_ORIGINS` | — | JSON list of origins allowed to call the API from browsers |
 
@@ -161,10 +168,20 @@ All settings are environment variables; see `.env.example` and `app/config.py`.
 
 ## Data sources
 
-- National Assembly bills: https://www.kenyalaw.org and http://www.parliament.go.ke
-- Kenya Gazette: https://www.kenyalaw.org/kl/
-- State House press releases: https://www.president.go.ke
-- National Treasury: https://www.treasury.go.ke
+Checked against the live sites in December 2026. Every request honours the site's robots.txt
+(disallowed paths and `Crawl-delay`), and the AI summariser respects each site's content
+signals.
+
+| Source | What we take | AI summaries |
+|---|---|---|
+| [parliament.go.ke](https://www.parliament.go.ke/the-national-assembly/house-business/bills) bills page | Bill titles, bill numbers, official PDFs | Yes, from the official PDF |
+| [new.kenyalaw.org/bills](https://new.kenyalaw.org/bills/) | Publication date and house (National Assembly / Senate) only | **No**: robots.txt sets `ai-input=no` |
+| [president.go.ke/news](https://www.president.go.ke/news/) | Press release headline, date and text | Yes (no AI-input restriction is published) |
+| Kenya Gazette (new.kenyalaw.org/gazettes) | Nothing: robots.txt disallows `/gazettes/` | n/a; curated notices are shown |
+
+Scraped bills are marked **Published** (printed and gazetted), because neither listing gives the
+reading stage. Senate bills listed only on Kenya Law show their title, date and a link, with no
+summary.
 
 ## Non-partisan commitment
 

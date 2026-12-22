@@ -50,8 +50,10 @@ class Settings(BaseSettings):
         "Mozilla/5.0 (compatible; JichoWananchi/2.0; civic-tracker)"
     )
     # Hosts whose TLS chain is known to be broken upstream. Verification is skipped
-    # ONLY for these hosts, and each such request is logged as a warning.
-    scraper_insecure_hosts: list[str] = Field(default_factory=lambda: ["www.president.go.ke"])
+    # ONLY for these hosts, and each such request is logged as a warning. Empty by default:
+    # every current source serves a valid certificate.
+    scraper_insecure_hosts: list[str] = Field(default_factory=list)
+    gazette_source_url: str = "https://new.kenyalaw.org/gazettes/"
 
     # ── AI summariser ──────────────────────────────────────────────────────
     anthropic_api_key: str = ""
@@ -62,6 +64,14 @@ class Settings(BaseSettings):
     summariser_max_attempts: int = 3
     summariser_max_input_chars: int = 200_000
     summariser_use_fallbacks: bool = True
+    # Official bill PDFs are sent to Claude (via the Files API) when a bill has no text;
+    # Parliament's PDFs are scans, which Claude reads page by page. Larger files are skipped.
+    summariser_max_pdf_mb: float = 100.0
+    # Sites whose content must not be sent to an AI model (robots.txt `ai-input=no`).
+    # Items whose text or document comes from these hosts are never summarised.
+    ai_input_blocked_hosts: list[str] = Field(
+        default_factory=lambda: ["kenyalaw.org", "www.kenyalaw.org", "new.kenyalaw.org"]
+    )
 
     # ── Civic data ─────────────────────────────────────────────────────────
     election_date: date = date(2027, 8, 10)

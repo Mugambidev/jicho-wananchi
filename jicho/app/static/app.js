@@ -39,6 +39,7 @@ const STATUS = {
   'first-reading': ['badge-first', '1st Reading'],
   'committee': ['badge-committee', 'In Committee'],
   'withdrawn': ['badge-withdrawn', 'Withdrawn'],
+  'published': ['badge-published', 'Published'],
 };
 const statusBadge = (s) => {
   const [cls, label] = STATUS[s] || ['badge-first', s];
@@ -50,6 +51,17 @@ const curatedBadge = (item) => item.origin === 'curated'
 const sourceLink = (item) => {
   const url = safeUrl(item.source_url);
   return url ? `<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>` : '';
+};
+const docLink = (item) => {
+  const url = safeUrl(item.document_url);
+  return url && url !== item.source_url
+    ? `<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Bill PDF ↗</a>` : '';
+};
+// Cut long text at a word boundary and mark the cut.
+const preview = (text, max) => {
+  if (!text || text.length <= max) return text || '';
+  const cut = text.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max * 0.6)).replace(/[\s,.;:]+$/, '')}…`;
 };
 const errorBox = (msg) => `<div class="error-msg">${esc(msg)}</div>`;
 
@@ -65,11 +77,11 @@ async function loadStats() {
       $('countdown-sub').textContent = `days remaining to ${label}`;
     }
     const b = d.bills;
-    const pending = b.committee + b.first_reading + b.second_reading + (b.third_reading || 0);
+    const pending = b.committee + b.first_reading + b.second_reading + (b.third_reading || 0) + (b.published || 0);
     $('stat-bills').textContent = num(b.total);
     $('stat-passed').textContent = num(b.passed);
     $('stat-pending').textContent = num(pending);
-    $('stat-bills-sub').textContent = `${b.passed} passed · ${b.committee} in committee · ${pending - b.committee} in readings`;
+    $('stat-bills-sub').textContent = `${b.passed} passed · ${pending} before Parliament`;
 
     const runs = Object.values(d.last_updated || {}).filter((r) => r.status === 'success').map((r) => r.last_run).filter(Boolean).sort();
     $('overview-updated').textContent = runs.length ? `Updated ${fmtDate(runs[runs.length - 1])}` : 'Awaiting first update';
@@ -85,13 +97,16 @@ const PAGE = 20;
 const billState = { status: '', q: '', offset: 0, total: 0, seq: 0 };
 
 function billCard(b) {
-  const summary = b.summary_en || (b.raw_text ? `${b.raw_text.slice(0, 220)}…` : 'Summary being generated…');
+  const summary = b.summary_en || (b.raw_text ? preview(b.raw_text, 220)
+    : 'A plain-language summary is not available yet. Read the official text using the links below.');
   const facts = (b.key_facts_list || []).slice(0, 4).map((f) => `<div class="key-fact">${esc(f)}</div>`).join('');
   const meta = [
+    b.house && `<span class="bill-meta-item">🏛 ${esc(b.house)}</span>`,
     b.sponsor && `<span class="bill-meta-item">📋 ${esc(b.sponsor)}</span>`,
     b.date_tabled && `<span class="bill-meta-item">📅 ${esc(fmtDate(b.date_tabled))}</span>`,
     b.who_affected && `<span class="bill-meta-item">👥 ${esc(b.who_affected)}</span>`,
     b.vote_ayes > 0 && `<span class="bill-meta-item">🗳 Ayes ${num(b.vote_ayes)} · Nays ${num(b.vote_nays)}</span>`,
+    docLink(b),
     sourceLink(b),
   ].filter(Boolean).join('');
 
@@ -190,7 +205,7 @@ async function loadGazette() {
 
     if (!items.length) { $('gazette-list').innerHTML = '<div class="loading">No notices found.</div>'; return; }
     $('gazette-list').innerHTML = items.map((item) => {
-      const summary = item.summary_en || (item.raw_text ? item.raw_text.slice(0, 300) : '');
+      const summary = item.summary_en || (item.raw_text ? preview(item.raw_text, 300) : '');
       return `
         <article class="gazette-item">
           <div class="gazette-date">${esc(fmtDate(item._date)) || 'Date n/a'}</div>

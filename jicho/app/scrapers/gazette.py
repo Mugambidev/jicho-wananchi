@@ -1,4 +1,14 @@
-"""Kenya Gazette notices (via Kenya Law)."""
+"""
+Kenya Gazette notices.
+
+Kenya Law (new.kenyalaw.org) hosts the Gazette, but its robots.txt disallows automated
+access to /gazettes/ and to gazette documents, and sets `ai-input=no`. We honour that:
+the scraper checks robots.txt first and, when the source is off-limits, records the run
+as 'skipped' (not an error) so the dashboard keeps showing the curated notices.
+
+GAZETTE_SOURCE_URL can point at another listing that permits scraping; links on it to
+gazette/legal-notice pages are collected as notices.
+"""
 from __future__ import annotations
 
 import logging
@@ -15,13 +25,13 @@ from .base import (
     clean_text,
     extract_date,
     fetch_html,
+    get_policy,
     make_id,
 )
 
 log = logging.getLogger(__name__)
 
 SOURCE = "kenya_gazette"
-URL = "https://www.kenyalaw.org/kl/index.php?id=6035"
 GAZETTE_HREF = re.compile(r"gazette|legal.?notice", re.I)
 
 
@@ -49,8 +59,17 @@ def parse_notices(soup: BeautifulSoup, base_url: str, limit: int) -> list[dict]:
 
 def scrape() -> ScrapeStats:
     stats = ScrapeStats(SOURCE)
+    settings = get_settings()
+    url = settings.gazette_source_url
+    if not url:
+        stats.skipped = "no gazette source configured"
+        return stats
+    if not get_policy().allowed(url):
+        stats.skipped = f"{url} disallows automated access (robots.txt); showing curated notices"
+        log.info("Gazette: %s", stats.skipped)
+        return stats
     try:
-        items = parse_notices(fetch_html(URL), URL, get_settings().scraper_max_items_per_source)
+        items = parse_notices(fetch_html(url), url, settings.scraper_max_items_per_source)
     except ScrapeError as exc:
         stats.errors.append(str(exc))
         log.warning("Gazette source failed: %s", exc)

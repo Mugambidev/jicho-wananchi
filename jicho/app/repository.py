@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import Table, and_, delete, func, insert, or_, select, update
+from sqlalchemy import String, Table, and_, cast, delete, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .db import (
@@ -34,12 +34,12 @@ UpsertResult = Literal["new", "updated", "unchanged"]
 # Fields a scraper/seed may set; everything else (summaries, votes) is owned elsewhere.
 _WRITABLE = {
     "bills": ("title", "status", "sponsor", "date_tabled", "date_passed", "source_url",
-              "raw_text", "sector", "origin"),
+              "document_url", "house", "raw_text", "sector", "origin"),
     "gazette": ("title", "notice_type", "date_published", "source_url", "raw_text", "origin"),
     "executive": ("title", "action_type", "date_issued", "source_url", "raw_text", "origin"),
 }
 # Fields whose change means the AI summary is stale.
-_SUMMARY_INPUTS = ("title", "raw_text")
+_SUMMARY_INPUTS = ("title", "raw_text", "document_url")
 
 
 def _now() -> datetime:
@@ -61,6 +61,11 @@ def _row(r) -> dict[str, Any]:
 
 # ── Generic item upsert ────────────────────────────────────────────────────────
 
+def _existing_cols(table: Table) -> list:
+    names = ("content_hash", "origin", *_SUMMARY_INPUTS)
+    return [table.c[n] for n in names if n in table.c]
+
+
 def upsert_item(kind: ItemKind, item: dict) -> UpsertResult:
     """
     Insert or update one bill / gazette notice / executive action.
@@ -79,8 +84,7 @@ def upsert_item(kind: ItemKind, item: dict) -> UpsertResult:
 
     with get_engine().begin() as conn:
         existing = conn.execute(
-            select(table.c.content_hash, table.c.origin, table.c.title, table.c.raw_text)
-            .where(table.c.id == item["id"])
+            select(*_existing_cols(table)).where(table.c.id == item["id"])
         ).first()
 
         if existing is None:
@@ -90,8 +94,7 @@ def upsert_item(kind: ItemKind, item: dict) -> UpsertResult:
                 return "new"
             except IntegrityError:  # raced with another writer; treat as an update
                 existing = conn.execute(
-                    select(table.c.content_hash, table.c.origin, table.c.title, table.c.raw_text)
-                    .where(table.c.id == item["id"])
+                    select(*_existing_cols(table)).where(table.c.id == item["id"])
                 ).first()
 
         if existing.content_hash == new_hash:
@@ -101,7 +104,7 @@ def upsert_item(kind: ItemKind, item: dict) -> UpsertResult:
 
         changes = {**values, "content_hash": new_hash, "updated_at": _now()}
         old_summary_hash = content_hash(
-            {"title": existing.title, "raw_text": existing.raw_text}, _SUMMARY_INPUTS
+            {f: existing._mapping.get(f) for f in _SUMMARY_INPUTS}, _SUMMARY_INPUTS
         )
         if old_summary_hash != summary_hash:
             changes.update(summary_en=None, summary_sw=None, summarised_at=None,
@@ -110,6 +113,25 @@ def upsert_item(kind: ItemKind, item: dict) -> UpsertResult:
                 changes.update(who_affected=None, key_facts=None)
         conn.execute(update(table).where(table.c.id == item["id"]).values(**changes))
         return "updated"
+
+
+def ids_with_text(kind: ItemKind, ids: list[str]) -> set[str]:
+    """Which of these ids are already stored with body text (so we needn't re-fetch them)."""
+    if not ids:
+        return set()
+    table = ITEM_TABLES[kind]
+    with get_engine().connect() as conn:
+        rows = conn.execute(
+            select(table.c.id).where(and_(table.c.id.in_(ids), table.c.raw_text.is_not(None)))
+        ).all()
+    return {r.id for r in rows}
+
+
+def get_item(kind: ItemKind, item_id: str) -> dict | None:
+    table = ITEM_TABLES[kind]
+    with get_engine().connect() as conn:
+        r = conn.execute(select(table).where(table.c.id == item_id)).first()
+    return _row(r) if r else None
 
 
 def count_items(kind: ItemKind) -> int:
@@ -187,7 +209,11 @@ def list_bills(*, status: str | None = None, sector: str | None = None,
     with get_engine().connect() as conn:
         total = conn.execute(count_q).scalar_one()
         rows = conn.execute(
-            base.order_by(bills.c.date_tabled.desc().nulls_last(), bills.c.updated_at.desc())
+            # Undated bills (published but not yet indexed with a date) sort by first-seen date.
+            base.order_by(
+                func.coalesce(bills.c.date_tabled,
+                              func.substr(cast(bills.c.created_at, String), 1, 10)).desc(),
+                bills.c.updated_at.desc())
             .limit(limit).offset(offset)
         ).all()
     return [_row(r) for r in rows], total
