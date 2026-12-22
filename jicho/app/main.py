@@ -37,7 +37,7 @@ log = logging.getLogger("jicho")
 STATIC_DIR = BASE_DIR / "static"
 TEMPLATE = BASE_DIR / "templates" / "dashboard.html"
 HORIZONS = ("2027", "2030", "2035", "2045")
-BILL_STATUSES = ("first-reading", "second-reading", "committee", "third-reading",
+BILL_STATUSES = ("published", "first-reading", "second-reading", "committee", "third-reading",
                  "passed", "withdrawn")
 
 
@@ -200,6 +200,7 @@ def get_stats(response: Response):
         "bills": {
             "total": sum(counts.values()),
             "passed": counts.get("passed", 0),
+            "published": counts.get("published", 0),
             "committee": counts.get("committee", 0),
             "first_reading": counts.get("first-reading", 0),
             "second_reading": counts.get("second-reading", 0),

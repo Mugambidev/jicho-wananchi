@@ -72,6 +72,7 @@ body { background:var(--white); color:var(--ink); font-family:'DM Sans',sans-ser
 .badge-second { background:#fef9c3; color:#854d0e; }
 .badge-first { background:#f3f4f6; color:#4b5563; }
 .badge-committee { background:#ede9fe; color:#4c1d95; }
+.badge-published { background:#e0f2fe; color:#075985; }
 .badge-withdrawn { background:#fee2e2; color:#991b1b; }
 .bill-summary { font-size:14px; color:var(--muted); line-height:1.55; margin-bottom:10px; }
 .bill-sw { font-size:13px; color:var(--muted); font-style:italic; margin-bottom:10px; border-left:2px solid var(--border); padding-left:10px; }

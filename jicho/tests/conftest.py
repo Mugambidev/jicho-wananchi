@@ -17,6 +17,8 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
 
     from app import config, db, main, summariser
+    from app.scrapers import base
+    base.reset_policy()
     config.get_settings.cache_clear()
     db.get_engine.cache_clear()
     summariser._client.cache_clear()

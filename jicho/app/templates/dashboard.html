@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css?v=3">
-<script src="/static/app.js?v=3" defer></script>
+<link rel="stylesheet" href="/static/app.css?v=5">
+<script src="/static/app.js?v=5" defer></script>
 </head>
 <body>
 
@@ -57,7 +57,7 @@
     <div class="stats-row">
       <div class="stat-card"><div class="stat-label">Bills tracked</div><div class="stat-value" id="stat-bills">—</div><div class="stat-sub" id="stat-bills-sub">Loading…</div></div>
       <div class="stat-card"><div class="stat-label">Passed into law</div><div class="stat-value" id="stat-passed">—</div><div class="stat-sub">Acts assented by President</div></div>
-      <div class="stat-card"><div class="stat-label">In committee / reading</div><div class="stat-value" id="stat-pending">—</div><div class="stat-sub">Under active consideration</div></div>
+      <div class="stat-card"><div class="stat-label">Before Parliament</div><div class="stat-value" id="stat-pending">—</div><div class="stat-sub">Under active consideration</div></div>
       <div class="stat-card"><div class="stat-label">Days to 2027 election</div><div class="stat-value" id="stat-days">—</div><div class="stat-sub">August 2027 general election</div></div>
     </div>
     <div class="section-header"><h2 class="section-title">Recent legislative activity</h2><span class="section-meta" id="overview-updated">Loading…</span></div>
@@ -69,6 +69,7 @@
     <input type="search" class="search-input" placeholder="Search bills by name or keyword…" id="bill-search" aria-label="Search bills" autocomplete="off" maxlength="100">
     <div class="filter-bar" id="bill-filters">
       <button class="filter-chip active" data-status="">All bills</button>
+      <button class="filter-chip" data-status="published">Newly published</button>
       <button class="filter-chip" data-status="passed">Passed</button>
       <button class="filter-chip" data-status="third-reading">3rd reading</button>
       <button class="filter-chip" data-status="committee">In committee</button>

@@ -61,6 +61,8 @@ bills = Table(
     Column("date_tabled", String(10)),
     Column("date_passed", String(10)),
     Column("source_url", Text),
+    Column("document_url", Text),  # official PDF; what the summariser reads when no raw_text
+    Column("house", String(32)),
     Column("raw_text", Text),
     Column("content_hash", String(64)),
     Column("origin", String(16), nullable=False, server_default="scraped"),
