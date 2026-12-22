@@ -61,6 +61,20 @@ def _row(r) -> dict[str, Any]:
 
 # ── Generic item upsert ────────────────────────────────────────────────────────
 
+def _drop_rekeyed(conn, table: Table, new_id: str, values: dict) -> None:
+    """
+    Remove older scraped rows for the same source page stored under a previous id scheme
+    (e.g. State House items were keyed by headline before they were keyed by URL slug).
+    """
+    if values.get("origin") != "scraped" or not values.get("source_url"):
+        return
+    res = conn.execute(delete(table).where(and_(
+        table.c.source_url == values["source_url"], table.c.id != new_id,
+        table.c.origin == "scraped")))
+    if res.rowcount:
+        log.info("Replaced %d re-keyed %s row(s) for %s", res.rowcount, table.name, values["source_url"])
+
+
 def _existing_cols(table: Table) -> list:
     names = ("content_hash", "origin", *_SUMMARY_INPUTS)
     return [table.c[n] for n in names if n in table.c]
@@ -91,6 +105,7 @@ def upsert_item(kind: ItemKind, item: dict) -> UpsertResult:
             try:
                 with conn.begin_nested():  # savepoint: a failed insert must not abort the txn
                     conn.execute(insert(table).values(id=item["id"], content_hash=new_hash, **values))
+                _drop_rekeyed(conn, table, item["id"], values)
                 return "new"
             except IntegrityError:  # raced with another writer; treat as an update
                 existing = conn.execute(
