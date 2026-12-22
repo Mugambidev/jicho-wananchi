@@ -198,6 +198,23 @@ def _client(host: str) -> httpx.Client:
     )
 
 
+def _read_capped(r: httpx.Response, url: str, max_bytes: int | None) -> bytes:
+    """Read a streamed body, aborting as soon as it passes max_bytes (never buffer it all)."""
+    declared = r.headers.get("content-length")
+    if max_bytes is not None and declared and declared.isdigit() and int(declared) > max_bytes:
+        raise PermanentScrapeError(f"{url}: {declared} bytes exceeds limit {max_bytes}")
+    chunks, total = [], 0
+    for chunk in r.iter_bytes():
+        total += len(chunk)
+        if max_bytes is not None and total > max_bytes:
+            raise PermanentScrapeError(f"{url}: body exceeds limit {max_bytes} bytes")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+HTML_MAX_BYTES = 10 * 1024 * 1024
+
+
 def fetch(url: str, *, retries: int = 3, backoff: float = 2.0,
           max_bytes: int | None = None) -> httpx.Response:
     """
@@ -213,16 +230,17 @@ def fetch(url: str, *, retries: int = 3, backoff: float = 2.0,
     for attempt in range(1, retries + 1):
         policy.wait(url)
         try:
-            with _client(host) as client:
-                r = client.get(url)
-            if r.status_code in RETRY_STATUSES:
-                raise ScrapeError(f"HTTP {r.status_code}")
-            r.raise_for_status()
-            if r.status_code != 200:  # e.g. 202 bot gates with an empty body
-                raise PermanentScrapeError(f"{url}: HTTP {r.status_code} (no content)")
-            if max_bytes is not None and len(r.content) > max_bytes:
-                raise PermanentScrapeError(f"{url}: {len(r.content)} bytes exceeds limit {max_bytes}")
-            return r
+            with _client(host) as client, client.stream("GET", url) as r:
+                if r.status_code in RETRY_STATUSES:
+                    raise ScrapeError(f"HTTP {r.status_code}")
+                r.raise_for_status()
+                if r.status_code != 200:  # e.g. 202 bot gates with an empty body
+                    raise PermanentScrapeError(f"{url}: HTTP {r.status_code} (no content)")
+                body = _read_capped(r, url, max_bytes)
+            # Decoded body, so drop the encoding headers to stop httpx decoding it twice.
+            headers = {k: v for k, v in r.headers.items()
+                       if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")}
+            return httpx.Response(r.status_code, headers=headers, content=body, request=r.request)
         except PermanentScrapeError:
             raise
         except (httpx.TransportError, ScrapeError) as exc:
@@ -237,6 +255,7 @@ def fetch(url: str, *, retries: int = 3, backoff: float = 2.0,
 
 
 def fetch_html(url: str, **kwargs) -> BeautifulSoup:
+    kwargs.setdefault("max_bytes", HTML_MAX_BYTES)
     return BeautifulSoup(fetch(url, **kwargs).text, "lxml")
 
 

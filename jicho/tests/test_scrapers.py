@@ -187,6 +187,22 @@ def test_fetch_does_not_retry_permanent_failures(no_sleep):
     assert route.call_count == 1
 
 
+@respx.mock
+def test_fetch_stops_reading_past_the_size_cap(no_sleep):
+    mock_robots("example.go.ke")
+    # No Content-Length: the cap must be enforced while streaming.
+    respx.get("https://example.go.ke/big.pdf").mock(
+        return_value=httpx.Response(200, stream=httpx.ByteStream(b"%PDF" + b"x" * 5000)))
+    with pytest.raises(base.PermanentScrapeError, match="exceeds limit"):
+        base.fetch("https://example.go.ke/big.pdf", max_bytes=1000)
+    respx.get("https://example.go.ke/declared.pdf").mock(
+        return_value=httpx.Response(200, headers={"content-length": "99999999"}, content=b"%PDF"))
+    with pytest.raises(base.PermanentScrapeError, match="exceeds limit"):
+        base.fetch("https://example.go.ke/declared.pdf", max_bytes=1000)
+    respx.get("https://example.go.ke/ok.pdf").mock(return_value=httpx.Response(200, content=b"%PDF-ok"))
+    assert base.fetch("https://example.go.ke/ok.pdf", max_bytes=1000).content == b"%PDF-ok"
+
+
 # ── Full run ─────────────────────────────────────────────────────────────────
 
 @respx.mock
