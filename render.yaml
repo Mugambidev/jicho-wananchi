@@ -26,6 +26,10 @@ services:
           property: connectionString
       - key: ANTHROPIC_API_KEY
         sync: false          # paste in the Render dashboard
+      - key: SUMMARISER_MODEL
+        value: claude-sonnet-5-5   # half the price per token of the default Opus 5.5
+      - key: SCRAPER_MAX_ITEMS_PER_SOURCE
+        value: "10"                # keeps the first run small; raise once costs are known
       - key: ADMIN_SECRET
         generateValue: true
 
